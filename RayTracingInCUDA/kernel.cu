@@ -1,10 +1,11 @@
-﻿
-#include "cuda_runtime.h"
+﻿#include "cuda_runtime.h"
 #include "device_launch_parameters.h"
 
-#include "Vec3.h"
-
 #include <fstream>
+
+#include "Vec3.h"
+#include "Ray.h"
+
 
 #define checkCudaErrors(val) checkCuda((val), #val, __FILE__, __LINE__)
 
@@ -22,7 +23,15 @@ void checkCuda(
 	}
 }
 
-__global__ void render(Vector3* frameBuffer, int maxX, int maxY)
+__device__ Color RayColor(const Ray& r)
+{
+	Vector3 unitDirection = UnitVector(r.Direction());
+	double t = 0.5 * (unitDirection.Y() + 1.0);
+	return (1.0 - t) * Color(1.0, 1.0, 1.0) + t * Color(0.5, 0.7, 1.0);
+}
+
+__global__ void render(Vector3* frameBuffer, int maxX, int maxY,
+	Vector3 lowerLeftCorner, Vector3 horizontal, Vector3 vertical, Vector3 origin)
 {
 	int i = threadIdx.x + blockIdx.x * blockDim.x;
 	int j = threadIdx.y + blockIdx.y * blockDim.y;
@@ -32,12 +41,13 @@ __global__ void render(Vector3* frameBuffer, int maxX, int maxY)
 		return;
 	}
 
+	double u = double(i) / double(maxX);
+	double v = double(j) / double(maxY);
+
 	int pixelIndex = j * maxX + i;
-	frameBuffer[pixelIndex] = Color(
-		double(i) / double(maxX),
-		double(j) / double(maxY),
-		0.2
-	);
+	Ray r(origin, lowerLeftCorner + u * horizontal + v * vertical);
+
+	frameBuffer[pixelIndex] = RayColor(r);
 }
 
 int main()
@@ -62,7 +72,11 @@ int main()
 
 	dim3 blocks(imageWidth / blockWidth + 1, imageHeight / blockHeight + 1);
 	dim3 threads(blockWidth, blockHeight);
-	render << <blocks, threads >> > (frameBuffer, imageWidth, imageHeight);
+	render << <blocks, threads >> > (frameBuffer, imageWidth, imageHeight,
+		Vector3(-2.0, -1.0, -1.0),
+		Vector3(4.0, 0.0, 0.0),
+		Vector3(0.0, 2.0, 0.0),
+		Vector3(0.0, 0.0, 0.0));
 	checkCudaErrors(cudaGetLastError());
 	checkCudaErrors(cudaDeviceSynchronize());
 

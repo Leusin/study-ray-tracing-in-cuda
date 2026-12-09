@@ -1,7 +1,6 @@
 #ifndef VEC3_H
 #define VEC3_H
 
-#include <cmath>
 #include <iostream>
 #include "cuda_runtime.h"
 
@@ -73,6 +72,7 @@ private:
 typedef Vector3 Vec3;
 
 // 기하학적 명시를 위해 사용합니다.
+using Point3 = Vector3;
 using Color = Vector3;
 
 __host__ __device__ inline std::ostream &operator<<(std::ostream &out, const Vector3 &v)
